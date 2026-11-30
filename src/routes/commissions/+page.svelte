@@ -7,10 +7,8 @@
 		CommissionSubmissionPayload,
 		FingerCount,
 		FurColorCount,
-		FurType,
 		Marking,
 		PartType,
-		TailSize,
 		ArtisticLiberty
 	} from '$lib/types/commission';
 	import {
@@ -31,7 +29,6 @@
 		formatIDR
 	} from '$lib/utils/commission';
 
-	// Form State using Svelte 5 Runes
 	let form: CommissionFormState = $state({
 		commissionPackage: 'partial',
 		selectedParts: ['head', 'paws', 'tail', 'arm_sleeves'],
@@ -281,32 +278,6 @@
 	</div>
 
 	<!-- Studio Scope Banner -->
-	<div
-		class="mb-10 rounded-3xl border-4 border-amber-300 bg-amber-50/90 p-5 text-slate-800 shadow-sm"
-	>
-		<div class="mb-2 flex items-center gap-3">
-			<span class="text-2xl">✨</span>
-			<h2 class="font-display text-xl tracking-wide text-amber-700">Studio Scope & Standards</h2>
-		</div>
-		<div class="grid grid-cols-1 gap-3 font-sniglet text-sm sm:grid-cols-2 md:grid-cols-4">
-			<div class="rounded-xl border border-amber-200 bg-white/80 p-3">
-				<span class="mb-0.5 block font-bold text-amber-800">🎨 Style</span>
-				<span><strong>Toony only</strong> (no kemono, no realistic)</span>
-			</div>
-			<div class="rounded-xl border border-amber-200 bg-white/80 p-3">
-				<span class="mb-0.5 block font-bold text-amber-800">🐾 Head Base</span>
-				<span><strong>Foam base only</strong>, fully lined, no moving jaw</span>
-			</div>
-			<div class="rounded-xl border border-amber-200 bg-white/80 p-3">
-				<span class="mb-0.5 block font-bold text-amber-800">🧤 Paws Style</span>
-				<span><strong>Toony only</strong> (4 or 5 finger)</span>
-			</div>
-			<div class="rounded-xl border border-amber-200 bg-white/80 p-3">
-				<span class="mb-0.5 block font-bold text-amber-800">✂️ Offered Parts</span>
-				<span>Head, Paws, Tail, Arm Sleeves</span>
-			</div>
-		</div>
-	</div>
 
 	{#if isSubmitted && submissionPayload}
 		<!-- Submission Confirmation View -->
@@ -476,23 +447,6 @@
 		<div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
 			<!-- LEFT COLUMN: The Interactive Form (Cols 1-8) -->
 			<form onsubmit={handleSubmit} novalidate class="flex flex-col gap-8 lg:col-span-8">
-				<!-- Global Form Error Banner (if validation failed) -->
-				{#if Object.keys(errors).length > 0}
-					<div
-						class="rounded-2xl border-2 border-red-300 bg-red-50 p-4 font-sniglet text-sm text-red-700"
-						role="alert"
-					>
-						<p class="flex items-center gap-2 font-bold">
-							<span>⚠️</span> Please fix the following errors before submitting:
-						</p>
-						<ul class="mt-2 list-inside list-disc space-y-1">
-							{#each Object.entries(errors) as [field, msg]}
-								<li>{msg}</li>
-							{/each}
-						</ul>
-					</div>
-				{/if}
-
 				{#if autoConvertNotice}
 					<div
 						class="flex items-center justify-between rounded-2xl border-2 border-lime-400 bg-lime-50 p-4 text-lime-900 shadow-sm"
@@ -524,11 +478,6 @@
 					aria-labelledby="step1-title"
 				>
 					<div class="mb-4 flex items-center gap-3">
-						<span
-							class="flex h-8 w-8 items-center justify-center rounded-full bg-lime-500 font-sniglet text-sm font-bold text-white"
-						>
-							1
-						</span>
 						<h2 id="step1-title" class="font-display text-2xl text-lime-600">Commission Package</h2>
 					</div>
 					<p class="mb-4 font-sniglet text-sm text-slate-600">
@@ -677,19 +626,6 @@
 						<p class="mb-4 font-sniglet text-sm text-slate-600">
 							Check each part you would like to include in your commission:
 						</p>
-						<div class="mb-4 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
-							<p class="font-sniglet text-xs text-amber-900">
-								💡 <strong>Bundle Note:</strong> Selecting <em>Head + Paws + Tail</em> will
-								automatically convert to the <strong>Mini Partial</strong> bundle, and selecting
-								<em>all 4 parts</em>
-								will automatically convert to the <strong>Partial</strong> bundle for better bundled pricing!
-							</p>
-						</div>
-						<div class="mb-4 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
-							<p class="font-sniglet text-xs text-amber-900">
-								💡 <strong>Bundle Note:</strong> Selecting <em>Head + Paws + Tail</em> will automatically convert to the <strong>Mini Partial</strong> bundle, and selecting <em>all 4 parts</em> will automatically convert to the <strong>Partial</strong> bundle for better bundled pricing!
-							</p>
-						</div>
 
 						{#if errors.selectedParts}
 							<p class="mb-3 font-sniglet text-xs font-bold text-red-600">
@@ -826,15 +762,9 @@
 						aria-labelledby="head-section-title"
 					>
 						<div class="mb-4 flex items-center gap-2">
-							<span class="text-2xl">🐱</span>
 							<h3 id="head-section-title" class="font-display text-2xl text-lime-600">
 								Head Details
 							</h3>
-							<span
-								class="ml-auto rounded-full bg-lime-100 px-2 py-0.5 font-sniglet text-xs font-bold text-lime-800"
-							>
-								Foam Base Only • Fully Lined • Static Jaw
-							</span>
 						</div>
 
 						<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -915,15 +845,9 @@
 						aria-labelledby="paws-section-title"
 					>
 						<div class="mb-4 flex items-center gap-2">
-							<span class="text-2xl">🐾</span>
 							<h3 id="paws-section-title" class="font-display text-2xl text-lime-600">
 								Paws Details
 							</h3>
-							<span
-								class="ml-auto rounded-full bg-lime-100 px-2 py-0.5 font-sniglet text-xs font-bold text-lime-800"
-							>
-								Toony Only
-							</span>
 						</div>
 
 						<div data-error={!!errors.fingerCount}>
@@ -931,10 +855,10 @@
 								Finger Count <span class="text-red-500">*</span>
 							</span>
 							<div class="grid max-w-md grid-cols-2 gap-3">
-								{#each ['4-Finger', '5-Finger'] as FingerCount[] as count}
+								{#each ['4-Finger', '5-Finger'] as FingerCount[] as count (count)}
 									<label
 										class={[
-											'cursor-pointer rounded-xl border-2 p-3 text-center font-sniglet text-sm font-bold transition-all',
+											'cursor-pointer rounded-xl border-2 p-3 text-center font-sniglet text-sm transition-all',
 											form.paws.fingerCount === count
 												? 'border-lime-500 bg-lime-50 text-lime-800 shadow-sm'
 												: 'border-slate-200 text-slate-600 hover:border-slate-300'
@@ -969,7 +893,6 @@
 						aria-labelledby="tail-section-title"
 					>
 						<div class="mb-4 flex items-center gap-2">
-							<span class="text-2xl">🦊</span>
 							<h3 id="tail-section-title" class="font-display text-2xl text-lime-600">
 								Tail Details
 							</h3>
@@ -1016,7 +939,7 @@
 								<p
 									class="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 font-sniglet text-xs text-amber-700 italic"
 								>
-									*{TAIL_SIZE_NOTE}*
+									{TAIL_SIZE_NOTE}
 								</p>
 								{#if errors.tailSize}
 									<p class="mt-1 font-sniglet text-xs text-red-500">{errors.tailSize}</p>
@@ -1033,16 +956,12 @@
 						aria-labelledby="armsleeves-section-title"
 					>
 						<div class="mb-4 flex items-center gap-2">
-							<span class="text-2xl">💪</span>
 							<h3 id="armsleeves-section-title" class="font-display text-2xl text-lime-600">
 								Arm Sleeves Details
 							</h3>
 						</div>
 
 						<div>
-							<h4 class="mb-2 font-sniglet text-sm font-bold text-slate-800">
-								Arm Measurements (required)
-							</h4>
 							<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
 								<div data-error={!!errors.armLength}>
 									<label
@@ -1125,11 +1044,6 @@
 					aria-labelledby="step4-title"
 				>
 					<div class="flex items-center gap-3">
-						<span
-							class="flex h-8 w-8 items-center justify-center rounded-full bg-lime-500 font-sniglet text-sm font-bold text-white"
-						>
-							4
-						</span>
 						<h2 id="step4-title" class="font-display text-2xl text-lime-600">
 							Character & Contact Information
 						</h2>
@@ -1160,9 +1074,8 @@
 					<div data-error={!!errors.refSheet}>
 						<div class="mb-1 flex items-baseline justify-between">
 							<span class="font-sniglet text-sm font-bold text-slate-700">
-								Character Reference Sheet <span class="text-red-500">*</span>
+								Character Refsheet <span class="text-red-500">*</span>
 							</span>
-							<span class="font-sniglet text-xs text-slate-500"> (Front and back, unshaded) </span>
 						</div>
 
 						<div class="mb-2 flex gap-2">
@@ -1170,25 +1083,25 @@
 								type="button"
 								onclick={() => (form.general.refSheetType = 'url')}
 								class={[
-									'cursor-pointer rounded-lg border-2 px-3 py-1 font-sniglet text-xs font-bold transition-all',
+									'cursor-pointer rounded-lg border-2 px-3 py-1 font-sniglet text-xs transition-all',
 									form.general.refSheetType === 'url'
 										? 'border-lime-500 bg-lime-50 text-lime-800'
 										: 'border-slate-200 text-slate-600'
 								]}
 							>
-								🔗 Image URL / Drive Link
+								Download Link
 							</button>
 							<button
 								type="button"
 								onclick={() => (form.general.refSheetType = 'upload')}
 								class={[
-									'cursor-pointer rounded-lg border-2 px-3 py-1 font-sniglet text-xs font-bold transition-all',
+									'cursor-pointer rounded-lg border-2 px-3 py-1 font-sniglet text-xs transition-all',
 									form.general.refSheetType === 'upload'
 										? 'border-lime-500 bg-lime-50 text-lime-800'
 										: 'border-slate-200 text-slate-600'
 								]}
 							>
-								📁 File Upload
+								Upload
 							</button>
 						</div>
 
@@ -1228,9 +1141,6 @@
 						<div class="mb-1 flex items-baseline justify-between">
 							<span class="font-sniglet text-sm font-bold text-slate-700">
 								Fur Type <span class="text-red-500">*</span>
-							</span>
-							<span class="font-sniglet text-xs text-slate-400">
-								(Does not change the estimate; priced manually)
 							</span>
 						</div>
 						<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1330,15 +1240,12 @@
 							<span class="font-sniglet text-sm font-bold text-slate-700">
 								Fur Color Count <span class="text-red-500">*</span>
 							</span>
-							<span class="font-sniglet text-xs text-slate-400">
-								(Does not change the estimate; priced manually)
-							</span>
 						</div>
 						<div class="grid grid-cols-3 gap-3">
-							{#each ['1–2', '3–4', '5+'] as FurColorCount[] as count}
+							{#each ['1–2', '3–4', '5+'] as FurColorCount[] as count (count)}
 								<label
 									class={[
-										'cursor-pointer rounded-xl border-2 p-3 text-center font-sniglet text-sm font-bold transition-all',
+										'cursor-pointer rounded-xl border-2 p-3 text-center font-sniglet text-sm transition-all',
 										form.general.furColorCount === count
 											? 'border-lime-500 bg-lime-50 text-lime-800 shadow-sm'
 											: 'border-slate-200 text-slate-600 hover:border-slate-300'
@@ -1374,10 +1281,10 @@
 							</span>
 						</div>
 						<div class="grid max-w-md grid-cols-2 gap-3">
-							{#each ['Simple', 'Complex'] as Marking[] as marking}
+							{#each ['Simple', 'Complex'] as Marking[] as marking (marking)}
 								<label
 									class={[
-										'flex cursor-pointer items-center justify-between rounded-xl border-2 p-3 font-sniglet text-sm font-bold transition-all',
+										'flex cursor-pointer items-center justify-between rounded-xl border-2 p-3 font-sniglet text-sm transition-all',
 										form.general.markings === marking
 											? 'border-lime-500 bg-lime-50 text-lime-800 shadow-sm'
 											: 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
@@ -1413,10 +1320,10 @@
 							Artistic Liberty <span class="text-red-500">*</span>
 						</span>
 						<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-							{#each ['Follow ref strictly', 'Allow minor adjustments for fur availability'] as ArtisticLiberty[] as liberty}
+							{#each ['Follow ref strictly', 'Allow minor adjustments for fur availability'] as ArtisticLiberty[] as liberty (liberty)}
 								<label
 									class={[
-										'flex cursor-pointer items-center gap-2 rounded-xl border-2 p-3 font-sniglet text-xs font-bold transition-all',
+										'flex cursor-pointer items-center gap-2 rounded-xl border-2 p-3 font-sniglet text-xs transition-all',
 										form.general.artisticLiberty === liberty
 											? 'border-lime-500 bg-lime-50 text-lime-800 shadow-sm'
 											: 'border-slate-200 text-slate-600 hover:border-slate-300'
@@ -1490,7 +1397,7 @@
 									<select
 										aria-label="Contact Method"
 										bind:value={form.general.contactMethod}
-										class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 font-sniglet text-xs"
+										class="px-auto rounded-lg border border-slate-200 bg-slate-50 py-1 font-sniglet text-xs"
 									>
 										<option value="Discord">Discord</option>
 										<option value="Telegram">Telegram</option>
@@ -1566,7 +1473,6 @@
 							class="flex w-full cursor-pointer items-center justify-center gap-3 rounded-2xl border-3 border-custom-black bg-lime-500 px-6 py-4 font-display text-2xl tracking-wide text-white shadow-md transition-all hover:bg-lime-600 active:scale-[0.99]"
 						>
 							<span>Generate Quote Request</span>
-							<span>✨</span>
 						</button>
 					</div>
 				</section>
@@ -1575,9 +1481,6 @@
 			<!-- RIGHT COLUMN: Sticky Live Estimate Price Card (Cols 9-12) -->
 			<aside class="sticky top-28 space-y-6 lg:col-span-4">
 				<div class="rounded-3xl border-4 border-primary-50 bg-white p-6 text-slate-800 shadow-md">
-					<span class="block font-sniglet text-xs font-bold tracking-wider text-lime-700 uppercase">
-						Live Calculation
-					</span>
 					<h3 class="mt-0.5 mb-3 font-display text-2xl text-slate-800">Estimated Base Price</h3>
 
 					<!-- Total Price Display (IDR standard format) -->
@@ -1585,15 +1488,12 @@
 						<span class="block font-display text-3xl text-lime-600 sm:text-4xl">
 							{priceBreakdown.formattedTotal}
 						</span>
-						<span class="mt-1 block font-sniglet text-xs text-slate-500">
-							Currency: IDR (Indonesian Rupiah)
-						</span>
 					</div>
 
 					<!-- Mandatory Notice -->
 					<div class="mb-5 rounded-xl border border-amber-200 bg-amber-50/80 p-3">
 						<p class="font-sniglet text-xs leading-relaxed text-amber-900 italic">
-							*{PRICE_ESTIMATE_NOTICE}*
+							{PRICE_ESTIMATE_NOTICE}
 						</p>
 					</div>
 
