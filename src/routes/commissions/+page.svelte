@@ -51,7 +51,6 @@
 	let submitError: string | null = $state(null);
 	let isSubmitted = $state(false);
 	let submissionPayload: CommissionSubmissionPayload | null = $state(null);
-	let copySuccess = $state(false);
 	let autoConvertNotice: string | null = $state(null);
 	let autoConvertTimer: any = null;
 
@@ -288,9 +287,7 @@
 			const result = deserialize(await response.text());
 
 			if (result.type === 'failure') {
-				const data = result.data as
-					| { errors?: Record<string, string>; error?: string }
-					| undefined;
+				const data = result.data as { errors?: Record<string, string>; error?: string } | undefined;
 				if (data?.errors) {
 					errors = data.errors;
 					const firstErrorEl = document.querySelector('[data-error="true"]');
@@ -336,20 +333,6 @@
 		if (autoConvertTimer) clearTimeout(autoConvertTimer);
 		isSubmitted = false;
 		submissionPayload = null;
-		copySuccess = false;
-	}
-
-	async function copyPayloadToClipboard() {
-		if (!submissionPayload) return;
-		try {
-			await navigator.clipboard.writeText(JSON.stringify(submissionPayload, null, 2));
-			copySuccess = true;
-			setTimeout(() => {
-				copySuccess = false;
-			}, 3000);
-		} catch (err) {
-			console.error('Failed to copy', err);
-		}
 	}
 </script>
 
@@ -369,9 +352,6 @@
 		>
 			{m.commissions_title()}
 		</h1>
-		<p class="mx-auto mt-2 max-w-2xl font-sniglet text-lg text-slate-600 sm:text-xl">
-			Instant Fursuit Commission Quote Calculator
-		</p>
 	</div>
 
 	<!-- Studio Scope Banner -->
@@ -382,7 +362,6 @@
 			class="mx-auto max-w-3xl rounded-3xl border-4 border-lime-400 bg-white p-6 text-slate-800 shadow-lg sm:p-10"
 		>
 			<div class="mb-6 text-center">
-				<span class="mb-2 inline-block text-5xl">🎉</span>
 				<h2 class="font-display text-3xl text-lime-600 sm:text-4xl">Quote Request Submitted!</h2>
 				<p class="mt-2 font-sniglet text-slate-600">
 					Your commission quote has been sent! Here is your estimated summary and submission data.
@@ -496,28 +475,6 @@
 						</div>
 					{/if}
 				</div>
-			</div>
-
-			<!-- Clean JSON Payload Preview -->
-			<div class="mb-6">
-				<div class="mb-2 flex items-center justify-between">
-					<span class="font-sniglet text-xs font-bold text-slate-500 uppercase">
-						Sanitized Payload (Hidden fields removed)
-					</span>
-					<button
-						type="button"
-						onclick={copyPayloadToClipboard}
-						class="cursor-pointer rounded-lg bg-lime-100 px-3 py-1 font-sniglet text-xs text-lime-800 transition-colors hover:bg-lime-200"
-					>
-						{copySuccess ? 'Copied to Clipboard! ✓' : 'Copy JSON 📋'}
-					</button>
-				</div>
-				<pre
-					class="max-h-56 overflow-x-auto rounded-xl bg-slate-900 p-4 font-mono text-xs leading-relaxed text-lime-300">{JSON.stringify(
-						submissionPayload,
-						null,
-						2
-					)}</pre>
 			</div>
 
 			<!-- Action buttons -->
