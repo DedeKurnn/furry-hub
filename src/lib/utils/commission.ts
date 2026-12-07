@@ -15,26 +15,18 @@ import type {
 
 export const BASE_PRICES = {
 	local: {
-		partial: 3400000,
-		mini_partial: 3000000,
+		partial: 3200000,
+		mini_partial: 2800000,
 		per_parts: {
 			head: 2000000,
-			paws: 600000,
-			tail: 600000,
+			paws: 500000,
+			tail: 500000,
 			arm_sleeves: 400000
 		}
 	},
 	imported: {
 		partial: 4900000,
 		mini_partial: 4600000
-	},
-	partial: 3400000,
-	mini_partial: 3000000,
-	per_parts: {
-		head: 2000000,
-		paws: 600000,
-		tail: 600000,
-		arm_sleeves: 400000
 	}
 } as const;
 
@@ -102,7 +94,6 @@ export const INITIAL_GENERAL_DATA: GeneralData = {
 	refSheetFileName: '',
 	furType: 'Local faux fur',
 	furColorCount: '',
-	markings: '',
 	artisticLiberty: '',
 	contactName: '',
 	contactMethod: 'Discord',
@@ -167,11 +158,6 @@ export function getTailAdjustment(tailSize: string, isTailActive: boolean): numb
 	return 0; // Standard or not set
 }
 
-<<<<<<< HEAD
-=======
-/**
- * Calculates the color count adjustment in IDR based on fur type and package
- */
 export function getColorCountAdjustment(
 	furType: FurType | '',
 	furColorCount: FurColorCount | '',
@@ -189,10 +175,6 @@ export function getColorCountAdjustment(
 	return 0; // '1–2' or not set
 }
 
-/**
- * Calculates the total estimated base price and returns a detailed breakdown
- */
->>>>>>> 9d1a283a28558f566132a5ac58b4bc6004bdd4be
 export function calculatePriceBreakdown(
 	pkg: CommissionPackage,
 	selectedParts: PartType[],
@@ -290,7 +272,14 @@ export function calculatePriceBreakdown(
 	};
 }
 
-export function sanitizeFormState(state: CommissionFormState): CommissionFormState {
+export interface CommissionFormOptions {
+	hideImportedFur?: boolean;
+}
+
+export function sanitizeFormState(
+	state: CommissionFormState,
+	options: CommissionFormOptions = {}
+): CommissionFormState {
 	let pkg = state.commissionPackage;
 	let parts = [...state.selectedParts];
 
@@ -308,7 +297,7 @@ export function sanitizeFormState(state: CommissionFormState): CommissionFormSta
 
 	const active = getActiveParts(pkg, parts);
 	const sanitizedFurType =
-		pkg === 'per_parts' && state.general.furType === 'Imported furs'
+		(options.hideImportedFur || pkg === 'per_parts') && state.general.furType === 'Imported furs'
 			? 'Local faux fur'
 			: state.general.furType;
 
@@ -329,8 +318,11 @@ export function sanitizeFormState(state: CommissionFormState): CommissionFormSta
 	};
 }
 
-export function buildSubmissionPayload(state: CommissionFormState): CommissionSubmissionPayload {
-	const sanitized = sanitizeFormState(state);
+export function buildSubmissionPayload(
+	state: CommissionFormState,
+	options: CommissionFormOptions = {}
+): CommissionSubmissionPayload {
+	const sanitized = sanitizeFormState(state, options);
 	const active = getActiveParts(sanitized.commissionPackage, sanitized.selectedParts);
 	const breakdown = calculatePriceBreakdown(
 		sanitized.commissionPackage,
@@ -365,6 +357,31 @@ export function buildSubmissionPayload(state: CommissionFormState): CommissionSu
 	return payload;
 }
 
+export const MEASUREMENT_MAX_CM = 100;
+
+export function validateMeasurement(
+	value: number | '' | null | undefined,
+	label: string
+): string | null {
+	if (value === '' || value === null || value === undefined) {
+		return `${label} is required.`;
+	}
+	const num = Number(value);
+	if (!Number.isFinite(num)) {
+		return `${label} must be a valid number.`;
+	}
+	if (num < 0) {
+		return `${label} cannot be negative.`;
+	}
+	if (num === 0) {
+		return `${label} must be greater than 0.`;
+	}
+	if (num > MEASUREMENT_MAX_CM) {
+		return `${label} cannot be over ${MEASUREMENT_MAX_CM} cm.`;
+	}
+	return null;
+}
+
 export interface ValidationResult {
 	isValid: boolean;
 	errors: Record<string, string>;
@@ -373,7 +390,10 @@ export interface ValidationResult {
 /**
  * Validates the form state against the rules specified in AGENTS.md
  */
-export function validateCommissionForm(state: CommissionFormState): ValidationResult {
+export function validateCommissionForm(
+	state: CommissionFormState,
+	options: CommissionFormOptions = {}
+): ValidationResult {
 	const errors: Record<string, string> = {};
 	const active = getActiveParts(state.commissionPackage, state.selectedParts);
 
@@ -395,12 +415,14 @@ export function validateCommissionForm(state: CommissionFormState): ValidationRe
 
 	// Head validation
 	if (active.includes('head')) {
-		if (state.head.headCircumference === '' || Number(state.head.headCircumference) <= 0) {
-			errors.headCircumference = 'Head circumference (cm) is required and must be greater than 0.';
-		}
-		if (state.head.headHeight === '' || Number(state.head.headHeight) <= 0) {
-			errors.headHeight = 'Head height (cm) is required and must be greater than 0.';
-		}
+		const headCircError = validateMeasurement(
+			state.head.headCircumference,
+			'Head circumference (cm)'
+		);
+		if (headCircError) errors.headCircumference = headCircError;
+
+		const headHeightError = validateMeasurement(state.head.headHeight, 'Head height (cm)');
+		if (headHeightError) errors.headHeight = headHeightError;
 	}
 
 	// Paws validation
@@ -419,19 +441,17 @@ export function validateCommissionForm(state: CommissionFormState): ValidationRe
 
 	// Arm Sleeves validation
 	if (active.includes('arm_sleeves')) {
-		if (state.armSleeves.armLength === '' || Number(state.armSleeves.armLength) <= 0) {
-			errors.armLength = 'Arm length (cm) is required and must be greater than 0.';
-		}
-		if (
-			state.armSleeves.upperArmCircumference === '' ||
-			Number(state.armSleeves.upperArmCircumference) <= 0
-		) {
-			errors.upperArmCircumference =
-				'Upper arm circumference (cm) is required and must be greater than 0.';
-		}
-		if (state.armSleeves.wristWidth === '' || Number(state.armSleeves.wristWidth) <= 0) {
-			errors.wristWidth = 'Wrist width (cm) is required and must be greater than 0.';
-		}
+		const armLengthError = validateMeasurement(state.armSleeves.armLength, 'Arm length (cm)');
+		if (armLengthError) errors.armLength = armLengthError;
+
+		const upperArmError = validateMeasurement(
+			state.armSleeves.upperArmCircumference,
+			'Upper arm circumference (cm)'
+		);
+		if (upperArmError) errors.upperArmCircumference = upperArmError;
+
+		const wristWidthError = validateMeasurement(state.armSleeves.wristWidth, 'Wrist width (cm)');
+		if (wristWidthError) errors.wristWidth = wristWidthError;
 	}
 
 	// General validation (Step 4 - Always visible)
@@ -451,6 +471,8 @@ export function validateCommissionForm(state: CommissionFormState): ValidationRe
 
 	if (!state.general.furType) {
 		errors.furType = 'Please select a fur type.';
+	} else if (options.hideImportedFur && state.general.furType === 'Imported furs') {
+		errors.furType = 'Imported furs are currently unavailable.';
 	} else if (state.commissionPackage === 'per_parts' && state.general.furType === 'Imported furs') {
 		errors.furType = 'Imported furs are only available for Mini Partial and Partial packages.';
 	}

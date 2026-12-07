@@ -13,7 +13,8 @@ import {
 	INITIAL_HEAD_DATA,
 	isPartVisible,
 	sanitizeFormState,
-	validateCommissionForm
+	validateCommissionForm,
+	validateMeasurement
 } from '../src/lib/utils/commission';
 import type { CommissionFormState } from '../src/lib/types/commission';
 
@@ -386,6 +387,63 @@ describe('Validation rules', () => {
 		expect(result.errors.headCircumference).toBeDefined();
 	});
 
+	it('allows free positive measurements up to 100 and rejects negative, zero, or over 100', () => {
+		expect(validateMeasurement(0.1, 'Test')).toBeNull();
+		expect(validateMeasurement(12.34, 'Test')).toBeNull();
+		expect(validateMeasurement(99.9, 'Test')).toBeNull();
+		expect(validateMeasurement(100, 'Test')).toBeNull();
+
+		expect(validateMeasurement(-1, 'Test')).toContain('negative');
+		expect(validateMeasurement(-0.5, 'Test')).toContain('negative');
+		expect(validateMeasurement(0, 'Test')).toContain('greater than 0');
+		expect(validateMeasurement(100.1, 'Test')).toContain('over 100');
+		expect(validateMeasurement(150, 'Test')).toContain('over 100');
+
+		const invalidState: CommissionFormState = {
+			...INITIAL_FORM_STATE,
+			commissionPackage: 'partial',
+			head: {
+				headCircumference: -5,
+				headHeight: 105
+			},
+			paws: { fingerCount: '4-Finger' },
+			tail: { tailSize: 'Standard' },
+			armSleeves: {
+				armLength: 0,
+				upperArmCircumference: 101,
+				wristWidth: -0.1
+			},
+			general: { ...validGeneral }
+		};
+		const invalidResult = validateCommissionForm(invalidState);
+		expect(invalidResult.isValid).toBe(false);
+		expect(invalidResult.errors.headCircumference).toBeDefined();
+		expect(invalidResult.errors.headHeight).toBeDefined();
+		expect(invalidResult.errors.armLength).toBeDefined();
+		expect(invalidResult.errors.upperArmCircumference).toBeDefined();
+		expect(invalidResult.errors.wristWidth).toBeDefined();
+
+		const freeValidState: CommissionFormState = {
+			...INITIAL_FORM_STATE,
+			commissionPackage: 'partial',
+			head: {
+				headCircumference: 12.3,
+				headHeight: 99.9
+			},
+			paws: { fingerCount: '4-Finger' },
+			tail: { tailSize: 'Standard' },
+			armSleeves: {
+				armLength: 100,
+				upperArmCircumference: 8.75,
+				wristWidth: 5.2
+			},
+			general: { ...validGeneral }
+		};
+		const validResult = validateCommissionForm(freeValidState);
+		expect(validResult.isValid).toBe(true);
+		expect(Object.keys(validResult.errors).length).toBe(0);
+	});
+
 	it('fails if contact or ToS are incomplete', () => {
 		const state: CommissionFormState = {
 			...INITIAL_FORM_STATE,
@@ -481,6 +539,28 @@ describe('Validation rules', () => {
 		};
 		const miniRes = validateCommissionForm(miniImportedState);
 		expect(miniRes.isValid).toBe(true);
+	});
+
+	it('rejects and sanitizes Imported furs when hideImportedFur is enabled', () => {
+		const importedState: CommissionFormState = {
+			...INITIAL_FORM_STATE,
+			commissionPackage: 'partial',
+			head: { headCircumference: 56, headHeight: 25 },
+			paws: { fingerCount: '5-Finger' },
+			tail: { tailSize: 'Standard' },
+			armSleeves: { armLength: 55, upperArmCircumference: 30, wristWidth: 17 },
+			general: { ...validGeneral, furType: 'Imported furs' }
+		};
+
+		const validation = validateCommissionForm(importedState, { hideImportedFur: true });
+		expect(validation.isValid).toBe(false);
+		expect(validation.errors.furType).toBeDefined();
+
+		const sanitized = sanitizeFormState(importedState, { hideImportedFur: true });
+		expect(sanitized.general.furType).toBe('Local faux fur');
+
+		const payload = buildSubmissionPayload(importedState, { hideImportedFur: true });
+		expect(payload.general.furType).toBe('Local faux fur');
 	});
 
 	it('rejects unconverted bundle combinations on per_parts', () => {

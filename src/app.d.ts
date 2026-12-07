@@ -6,6 +6,9 @@ declare global {
 			env: {
 				FURRY_BUCKET: R2Bucket;
 				FURRY_MEDIA: ImagesBinding;
+				DISCORD_WEBHOOK_URL?: string;
+				DISCORD_THREAD_TAG_IDS?: string;
+				HIDE_IMPORTED_FUR?: string;
 			};
 			ctx: ExecutionContext;
 			caches: CacheStorage & { default: Cache };

@@ -1,19 +1,21 @@
 <script lang="ts">
+	import { deserialize } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import * as m from '$lib/paraglide/messages';
+	import type { PageProps } from './$types';
 	import type {
 		CommissionFormState,
 		CommissionPackage,
 		CommissionSubmissionPayload,
 		FingerCount,
 		FurColorCount,
-		Marking,
 		PartType,
 		ArtisticLiberty
 	} from '$lib/types/commission';
 	import {
 		BASE_PRICES,
 		COLOR_COUNT_ADJUSTMENTS,
+		MEASUREMENT_MAX_CM,
 		calculatePriceBreakdown,
 		getActiveParts,
 		detectBundleFromParts,
@@ -26,9 +28,13 @@
 		PRICE_ESTIMATE_NOTICE,
 		TAIL_SIZE_NOTE,
 		validateCommissionForm,
+		validateMeasurement,
 		buildSubmissionPayload,
 		formatIDR
 	} from '$lib/utils/commission';
+
+	let { data }: PageProps = $props();
+	const hideImportedFur = $derived(data.hideImportedFur);
 
 	let form: CommissionFormState = $state({
 		commissionPackage: 'partial',
@@ -41,11 +47,15 @@
 	});
 
 	let errors: Record<string, string> = $state({});
+	let isSubmitting = $state(false);
+	let submitError: string | null = $state(null);
 	let isSubmitted = $state(false);
 	let submissionPayload: CommissionSubmissionPayload | null = $state(null);
 	let copySuccess = $state(false);
 	let autoConvertNotice: string | null = $state(null);
 	let autoConvertTimer: any = null;
+
+	const MAX_REFSHEET_BYTES = 8 * 1024 * 1024; // 8 MB (safe under Discord webhook limits)
 
 	function showAutoConvertNotice(message: string) {
 		autoConvertNotice = message;
@@ -61,13 +71,18 @@
 	const isPawsActive = $derived(activeParts.includes('paws'));
 	const isTailActive = $derived(activeParts.includes('tail'));
 	const isArmSleevesActive = $derived(activeParts.includes('arm_sleeves'));
+	const effectiveFurType = $derived(
+		hideImportedFur && form.general.furType === 'Imported furs'
+			? 'Local faux fur'
+			: form.general.furType
+	);
 
 	const priceBreakdown = $derived(
 		calculatePriceBreakdown(
 			form.commissionPackage,
 			form.selectedParts,
 			form.tail.tailSize,
-			form.general.furType,
+			effectiveFurType,
 			form.general.furColorCount
 		)
 	);
@@ -194,10 +209,41 @@
 		delete errors.wristWidth;
 	}
 
+	function handleMeasurementInput(
+		field:
+			| 'headCircumference'
+			| 'headHeight'
+			| 'armLength'
+			| 'upperArmCircumference'
+			| 'wristWidth',
+		value: number | '' | null | undefined,
+		label: string
+	) {
+		if (value === '' || value === null || value === undefined) {
+			delete errors[field];
+			return;
+		}
+		const num = Number(value);
+		if (!Number.isFinite(num) || num < 0 || num > MEASUREMENT_MAX_CM) {
+			const msg = validateMeasurement(value, label);
+			if (msg) errors[field] = msg;
+		} else {
+			delete errors[field];
+		}
+	}
+
 	function handleFileUpload(event: Event) {
 		const input = event.target as HTMLInputElement;
 		const file = input.files?.[0];
 		if (file) {
+			if (file.size > MAX_REFSHEET_BYTES) {
+				form.general.refSheetFileName = '';
+				form.general.refSheetUrl = '';
+				input.value = '';
+				errors.refSheet =
+					'Image file is too large (max 8 MB). Please use a smaller file or provide a URL.';
+				return;
+			}
 			form.general.refSheetFileName = file.name;
 			const reader = new FileReader();
 			reader.onload = (e) => {
@@ -208,13 +254,16 @@
 		}
 	}
 
-	function handleSubmit(event: SubmitEvent) {
+	async function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
+		if (isSubmitting) return;
+
+		submitError = null;
 
 		// Sanitize form state first (handles auto-conversions if any)
-		form = sanitizeFormState(form);
+		form = sanitizeFormState(form, { hideImportedFur });
 
-		const validation = validateCommissionForm(form);
+		const validation = validateCommissionForm(form, { hideImportedFur });
 		if (!validation.isValid) {
 			errors = validation.errors;
 			const firstErrorEl = document.querySelector('[data-error="true"]');
@@ -224,11 +273,50 @@
 			return;
 		}
 
-		// Validation passed: build sanitized payload with hidden fields stripped
 		errors = {};
-		submissionPayload = buildSubmissionPayload(form);
-		isSubmitted = true;
-		window.scrollTo({ top: 0, behavior: 'smooth' });
+		isSubmitting = true;
+
+		try {
+			const body = new FormData();
+			body.set('statePayload', JSON.stringify(form));
+
+			const response = await fetch('?/submitQuote', {
+				method: 'POST',
+				body
+			});
+
+			const result = deserialize(await response.text());
+
+			if (result.type === 'failure') {
+				const data = result.data as
+					| { errors?: Record<string, string>; error?: string }
+					| undefined;
+				if (data?.errors) {
+					errors = data.errors;
+					const firstErrorEl = document.querySelector('[data-error="true"]');
+					if (firstErrorEl) {
+						firstErrorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+					}
+				}
+				submitError = data?.error ?? 'Please review the highlighted fields and try again.';
+				return;
+			}
+
+			if (result.type === 'error') {
+				submitError = 'Unexpected server error while submitting your quote. Please try again.';
+				return;
+			}
+
+			// Validation and Discord webhook submission passed: build sanitized payload with hidden fields stripped
+			submissionPayload = buildSubmissionPayload(form, { hideImportedFur });
+			isSubmitted = true;
+			window.scrollTo({ top: 0, behavior: 'smooth' });
+		} catch (err) {
+			console.error('Failed to submit commission quote:', err);
+			submitError = 'Network error while submitting your quote. Please try again.';
+		} finally {
+			isSubmitting = false;
+		}
 	}
 
 	function handleReset() {
@@ -242,6 +330,8 @@
 			general: { ...INITIAL_FORM_STATE.general }
 		};
 		errors = {};
+		isSubmitting = false;
+		submitError = null;
 		autoConvertNotice = null;
 		if (autoConvertTimer) clearTimeout(autoConvertTimer);
 		isSubmitted = false;
@@ -293,9 +383,9 @@
 		>
 			<div class="mb-6 text-center">
 				<span class="mb-2 inline-block text-5xl">🎉</span>
-				<h2 class="font-display text-3xl text-lime-600 sm:text-4xl">Quote Request Generated!</h2>
+				<h2 class="font-display text-3xl text-lime-600 sm:text-4xl">Quote Request Submitted!</h2>
 				<p class="mt-2 font-sniglet text-slate-600">
-					Here is your estimated commission quote summary and clean submission data.
+					Your commission quote has been sent! Here is your estimated summary and submission data.
 				</p>
 			</div>
 
@@ -333,10 +423,6 @@
 					<p>
 						<span class="text-slate-500">Fur Colors:</span>
 						<strong>{submissionPayload.general.furColorCount}</strong>
-					</p>
-					<p>
-						<span class="text-slate-500">Markings:</span>
-						<strong>{submissionPayload.general.markings || 'None'}</strong>
 					</p>
 					<p>
 						<span class="text-slate-500">Active Parts:</span>
@@ -455,7 +541,13 @@
 		<!-- Main Form Layout: 2 Columns on Large Screens -->
 		<div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
 			<!-- LEFT COLUMN: The Interactive Form (Cols 1-8) -->
-			<form onsubmit={handleSubmit} novalidate class="flex flex-col gap-8 lg:col-span-8">
+			<form
+				method="POST"
+				action="?/submitQuote"
+				onsubmit={handleSubmit}
+				novalidate
+				class="flex flex-col gap-8 lg:col-span-8"
+			>
 				{#if autoConvertNotice}
 					<div
 						class="flex items-center justify-between rounded-2xl border-2 border-lime-400 bg-lime-50 p-4 text-lime-900 shadow-sm"
@@ -532,7 +624,7 @@
 							<div class="mt-4 border-t border-slate-200 pt-2">
 								<span class="font-sniglet font-bold text-lime-700">
 									{formatIDR(
-										form.general.furType === 'Imported furs'
+										effectiveFurType === 'Imported furs'
 											? BASE_PRICES.imported.partial
 											: BASE_PRICES.local.partial
 									)}
@@ -578,7 +670,7 @@
 							<div class="mt-4 border-t border-slate-200 pt-2">
 								<span class="font-sniglet font-bold text-lime-700">
 									{formatIDR(
-										form.general.furType === 'Imported furs'
+										effectiveFurType === 'Imported furs'
 											? BASE_PRICES.imported.mini_partial
 											: BASE_PRICES.local.mini_partial
 									)}
@@ -676,7 +768,7 @@
 									</span>
 								</div>
 								<span class="text-xs font-bold text-amber-800">
-									{formatIDR(BASE_PRICES.per_parts.head)}
+									{formatIDR(BASE_PRICES.local.per_parts.head)}
 								</span>
 							</button>
 
@@ -705,7 +797,7 @@
 									</span>
 								</div>
 								<span class="text-xs font-bold text-amber-800">
-									{formatIDR(BASE_PRICES.per_parts.paws)}
+									{formatIDR(BASE_PRICES.local.per_parts.paws)}
 								</span>
 							</button>
 
@@ -734,7 +826,7 @@
 									</span>
 								</div>
 								<span class="text-xs font-bold text-amber-800">
-									{formatIDR(BASE_PRICES.per_parts.tail)}
+									{formatIDR(BASE_PRICES.local.per_parts.tail)}
 								</span>
 							</button>
 
@@ -763,7 +855,7 @@
 									</span>
 								</div>
 								<span class="text-xs font-bold text-amber-800">
-									{formatIDR(BASE_PRICES.per_parts.arm_sleeves)}
+									{formatIDR(BASE_PRICES.local.per_parts.arm_sleeves)}
 								</span>
 							</button>
 						</div>
@@ -796,12 +888,18 @@
 								<input
 									id="input-head-circ"
 									type="number"
-									min="40"
-									max="80"
-									step="0.5"
+									inputmode="decimal"
+									min="0"
+									max={MEASUREMENT_MAX_CM}
+									step="any"
 									placeholder="e.g. 56"
 									bind:value={form.head.headCircumference}
-									oninput={() => delete errors.headCircumference}
+									oninput={() =>
+										handleMeasurementInput(
+											'headCircumference',
+											form.head.headCircumference,
+											'Head circumference (cm)'
+										)}
 									class="w-full rounded-xl border-2 border-slate-200 p-2.5 font-sniglet text-sm focus:border-lime-500 focus:ring-0"
 								/>
 								{#if errors.headCircumference}
@@ -820,12 +918,14 @@
 								<input
 									id="input-head-height"
 									type="number"
-									min="15"
-									max="50"
-									step="0.5"
+									inputmode="decimal"
+									min="0"
+									max={MEASUREMENT_MAX_CM}
+									step="any"
 									placeholder="e.g. 25"
 									bind:value={form.head.headHeight}
-									oninput={() => delete errors.headHeight}
+									oninput={() =>
+										handleMeasurementInput('headHeight', form.head.headHeight, 'Head height (cm)')}
 									class="w-full rounded-xl border-2 border-slate-200 p-2.5 font-sniglet text-sm focus:border-lime-500 focus:ring-0"
 								/>
 								{#if errors.headHeight}
@@ -990,12 +1090,18 @@
 									<input
 										id="input-arm-length"
 										type="number"
-										min="20"
-										max="100"
-										step="0.5"
+										inputmode="decimal"
+										min="0"
+										max={MEASUREMENT_MAX_CM}
+										step="any"
 										placeholder="e.g. 55"
 										bind:value={form.armSleeves.armLength}
-										oninput={() => delete errors.armLength}
+										oninput={() =>
+											handleMeasurementInput(
+												'armLength',
+												form.armSleeves.armLength,
+												'Arm length (cm)'
+											)}
 										class="w-full rounded-xl border-2 border-slate-200 p-2.5 font-sniglet text-xs focus:border-lime-500 focus:ring-0"
 									/>
 									{#if errors.armLength}
@@ -1013,12 +1119,18 @@
 									<input
 										id="input-upper-arm"
 										type="number"
-										min="15"
-										max="70"
-										step="0.5"
+										inputmode="decimal"
+										min="0"
+										max={MEASUREMENT_MAX_CM}
+										step="any"
 										placeholder="e.g. 30"
 										bind:value={form.armSleeves.upperArmCircumference}
-										oninput={() => delete errors.upperArmCircumference}
+										oninput={() =>
+											handleMeasurementInput(
+												'upperArmCircumference',
+												form.armSleeves.upperArmCircumference,
+												'Upper arm circumference (cm)'
+											)}
 										class="w-full rounded-xl border-2 border-slate-200 p-2.5 font-sniglet text-xs focus:border-lime-500 focus:ring-0"
 									/>
 									{#if errors.upperArmCircumference}
@@ -1038,12 +1150,18 @@
 									<input
 										id="input-wrist-width"
 										type="number"
-										min="10"
-										max="40"
-										step="0.5"
+										inputmode="decimal"
+										min="0"
+										max={MEASUREMENT_MAX_CM}
+										step="any"
 										placeholder="e.g. 17"
 										bind:value={form.armSleeves.wristWidth}
-										oninput={() => delete errors.wristWidth}
+										oninput={() =>
+											handleMeasurementInput(
+												'wristWidth',
+												form.armSleeves.wristWidth,
+												'Wrist width (cm)'
+											)}
 										class="w-full rounded-xl border-2 border-slate-200 p-2.5 font-sniglet text-xs focus:border-lime-500 focus:ring-0"
 									/>
 									{#if errors.wristWidth}
@@ -1055,7 +1173,6 @@
 					</section>
 				{/if}
 
-				<!-- STEP 4: Always Visible (Character, Markings, Contact & TOS) -->
 				<section
 					class="space-y-6 rounded-3xl border-4 border-primary-50 bg-white p-6 shadow-sm"
 					aria-labelledby="step4-title"
@@ -1160,12 +1277,12 @@
 								Fur Type <span class="text-red-500">*</span>
 							</span>
 						</div>
-						<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+						<div class={['grid grid-cols-1 gap-3', !hideImportedFur && 'sm:grid-cols-2']}>
 							<!-- Local faux fur -->
 							<label
 								class={[
 									'flex cursor-pointer items-center justify-between rounded-xl border-2 p-3 font-sniglet text-sm font-bold transition-all',
-									form.general.furType === 'Local faux fur'
+									effectiveFurType === 'Local faux fur'
 										? 'border-lime-500 bg-lime-50 text-lime-800 shadow-sm'
 										: 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
 								]}
@@ -1174,7 +1291,7 @@
 									type="radio"
 									name="furType"
 									value="Local faux fur"
-									checked={form.general.furType === 'Local faux fur'}
+									checked={effectiveFurType === 'Local faux fur'}
 									onchange={() => {
 										form.general.furType = 'Local faux fur';
 										delete errors.furType;
@@ -1188,63 +1305,65 @@
 								<span
 									class={[
 										'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-xs',
-										form.general.furType === 'Local faux fur'
+										effectiveFurType === 'Local faux fur'
 											? 'border-lime-600 bg-lime-500 text-white'
 											: 'border-slate-300'
 									]}
 								>
-									{#if form.general.furType === 'Local faux fur'}✓{/if}
+									{#if effectiveFurType === 'Local faux fur'}✓{/if}
 								</span>
 							</label>
 
-							<!-- Imported furs -->
-							<label
-								class={[
-									'flex items-center justify-between rounded-xl border-2 p-3 font-sniglet text-sm font-bold transition-all',
-									form.commissionPackage === 'per_parts'
-										? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 opacity-60'
-										: form.general.furType === 'Imported furs'
-											? 'cursor-pointer border-lime-500 bg-lime-50 text-lime-800 shadow-sm'
-											: 'cursor-pointer border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-								]}
-							>
-								<input
-									type="radio"
-									name="furType"
-									value="Imported furs"
-									disabled={form.commissionPackage === 'per_parts'}
-									checked={form.general.furType === 'Imported furs'}
-									onchange={() => {
-										if (form.commissionPackage !== 'per_parts') {
-											form.general.furType = 'Imported furs';
-											delete errors.furType;
-										}
-									}}
-									class="sr-only"
-								/>
-								<div class="flex flex-col">
-									<span>Imported furs</span>
-									{#if form.commissionPackage === 'per_parts'}
-										<span class="text-xs font-normal text-amber-600">
-											Only available for Partial and Mini Partial
-										</span>
-									{:else}
-										<span class="text-xs font-normal text-slate-500"
-											>Premium luxury imported fur</span
-										>
-									{/if}
-								</div>
-								<span
+							{#if !hideImportedFur}
+								<!-- Imported furs -->
+								<label
 									class={[
-										'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-xs',
-										form.general.furType === 'Imported furs'
-											? 'border-lime-600 bg-lime-500 text-white'
-											: 'border-slate-300'
+										'flex items-center justify-between rounded-xl border-2 p-3 font-sniglet text-sm font-bold transition-all',
+										form.commissionPackage === 'per_parts'
+											? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 opacity-60'
+											: effectiveFurType === 'Imported furs'
+												? 'cursor-pointer border-lime-500 bg-lime-50 text-lime-800 shadow-sm'
+												: 'cursor-pointer border-slate-200 bg-white text-slate-600 hover:border-slate-300'
 									]}
 								>
-									{#if form.general.furType === 'Imported furs'}✓{/if}
-								</span>
-							</label>
+									<input
+										type="radio"
+										name="furType"
+										value="Imported furs"
+										disabled={form.commissionPackage === 'per_parts'}
+										checked={effectiveFurType === 'Imported furs'}
+										onchange={() => {
+											if (form.commissionPackage !== 'per_parts') {
+												form.general.furType = 'Imported furs';
+												delete errors.furType;
+											}
+										}}
+										class="sr-only"
+									/>
+									<div class="flex flex-col">
+										<span>Imported furs</span>
+										{#if form.commissionPackage === 'per_parts'}
+											<span class="text-xs font-normal text-amber-600">
+												Only available for Partial and Mini Partial
+											</span>
+										{:else}
+											<span class="text-xs font-normal text-slate-500"
+												>Premium luxury imported fur</span
+											>
+										{/if}
+									</div>
+									<span
+										class={[
+											'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-xs',
+											effectiveFurType === 'Imported furs'
+												? 'border-lime-600 bg-lime-500 text-white'
+												: 'border-slate-300'
+										]}
+									>
+										{#if effectiveFurType === 'Imported furs'}✓{/if}
+									</span>
+								</label>
+							{/if}
 						</div>
 						{#if errors.furType}
 							<p class="mt-1 font-sniglet text-xs text-red-500">{errors.furType}</p>
@@ -1262,10 +1381,11 @@
 							</span>
 						</div>
 						<div class="grid grid-cols-3 gap-3">
-							{#each ['1–2', '3–4', '5+'] as FurColorCount[] as count}
+							{#each ['1–2', '3–4', '5+'] as FurColorCount[] as count (count)}
 								{@const isImported =
+									!hideImportedFur &&
 									form.commissionPackage !== 'per_parts' &&
-									form.general.furType === 'Imported furs'}
+									effectiveFurType === 'Imported furs'}
 								{@const colorAdj = isImported
 									? COLOR_COUNT_ADJUSTMENTS.imported[count]
 									: COLOR_COUNT_ADJUSTMENTS.local[count]}
@@ -1304,49 +1424,6 @@
 						{#if errors.furColorCount}
 							<p class="mt-1 font-sniglet text-xs text-red-500">{errors.furColorCount}</p>
 						{/if}
-					</div>
-
-					<!-- 5. Markings -->
-					<div>
-						<div class="mb-1 flex items-baseline justify-between">
-							<span class="font-sniglet text-sm font-bold text-slate-700">
-								Markings <span class="text-xs font-normal text-slate-400"
-									>(optional, priced manually)</span
-								>
-							</span>
-						</div>
-						<div class="grid max-w-md grid-cols-2 gap-3">
-							{#each ['Simple', 'Complex'] as Marking[] as marking (marking)}
-								<label
-									class={[
-										'flex cursor-pointer items-center justify-between rounded-xl border-2 p-3 font-sniglet text-sm transition-all',
-										form.general.markings === marking
-											? 'border-lime-500 bg-lime-50 text-lime-800 shadow-sm'
-											: 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-									]}
-								>
-									<input
-										type="radio"
-										name="markings"
-										value={marking}
-										checked={form.general.markings === marking}
-										onchange={() => (form.general.markings = marking)}
-										class="sr-only"
-									/>
-									<span>{marking}</span>
-									<span
-										class={[
-											'flex h-4 w-4 items-center justify-center rounded-full border text-xs',
-											form.general.markings === marking
-												? 'border-lime-600 bg-lime-500 text-white'
-												: 'border-slate-300'
-										]}
-									>
-										{#if form.general.markings === marking}✓{/if}
-									</span>
-								</label>
-							{/each}
-						</div>
 					</div>
 
 					<!-- 6. Artistic Liberty -->
@@ -1501,13 +1578,28 @@
 						{/if}
 					</div>
 
+					{#if submitError}
+						<div
+							role="alert"
+							class="rounded-2xl border-2 border-red-300 bg-red-50 p-3 font-sniglet text-xs font-bold text-red-700"
+						>
+							⚠️ {submitError}
+						</div>
+					{/if}
+
 					<!-- Submit Button (Mobile / Bottom of Form) -->
 					<div class="pt-4">
 						<button
 							type="submit"
-							class="flex w-full cursor-pointer items-center justify-center gap-3 rounded-2xl border-3 border-custom-black bg-lime-500 px-6 py-4 font-display text-2xl tracking-wide text-white shadow-md transition-all hover:bg-lime-600 active:scale-[0.99]"
+							disabled={isSubmitting}
+							class={[
+								'flex w-full items-center justify-center gap-3 rounded-2xl border-3 border-custom-black px-6 py-4 font-display text-2xl tracking-wide text-white shadow-md transition-all',
+								isSubmitting
+									? 'cursor-not-allowed bg-lime-400 opacity-80'
+									: 'cursor-pointer bg-lime-500 hover:bg-lime-600 active:scale-[0.99]'
+							]}
 						>
-							<span>Generate Quote Request</span>
+							<span>{isSubmitting ? 'Submitting Quote...' : 'Submit Quote Request'}</span>
 						</button>
 					</div>
 				</section>

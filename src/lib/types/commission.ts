@@ -8,7 +8,6 @@ export type TailSize = 'Nub / Small' | 'Standard' | 'Floor-Dragger';
 
 export type FurType = 'Local faux fur' | 'Imported furs';
 export type FurColorCount = '1–2' | '3–4' | '5+';
-export type Marking = 'Simple' | 'Complex';
 export type ArtisticLiberty =
 	| 'Follow ref strictly'
 	| 'Allow minor adjustments for fur availability';
@@ -42,7 +41,6 @@ export interface GeneralData {
 	refSheetFileName?: string;
 	furType: FurType | '';
 	furColorCount: FurColorCount | '';
-	markings: Marking | '';
 	artisticLiberty: ArtisticLiberty | '';
 	contactName: string;
 	contactMethod: ContactMethod;

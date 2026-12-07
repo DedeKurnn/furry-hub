@@ -54,7 +54,6 @@ Always display this notice next to the price:
   - Standard: no change
   - Floor-Dragger: +20% (+120000)
 - **Color count adjusts the price** according to the fur type selection.
-- Add-ons and markings do **not** change the estimate (priced manually).
 - Label the total **"Estimated Base Price"**, formatted with a leading tilde (e.g. `~ Rp 3.400.000`).
 
 ---
@@ -107,7 +106,6 @@ Always display this notice next to the price:
 2. **Character Reference Sheet** (URL or file upload; front and back, unshaded)
 3. **Fur Type:** `Local faux fur` / `Imported furs` (Imported furs only available for `Partial` and `Mini Partial`, not available for `Per Parts`)
 4. **Fur Color Count:** `1–2`, `3–4`, `5+`
-5. **Markings:** `Simple`, `Complex`
 6. **Artistic Liberty:** `Follow ref strictly` / `Allow minor adjustments for fur availability`
 7. **Contact:** Name / Handle, Primary Contact (Discord, Telegram, or Email), Country / Shipping Destination
 8. **Required checkbox:** I am 18+ and agree to the Terms of Service.
