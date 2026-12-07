@@ -13,6 +13,7 @@
 	} from '$lib/types/commission';
 	import {
 		BASE_PRICES,
+		COLOR_COUNT_ADJUSTMENTS,
 		calculatePriceBreakdown,
 		getActiveParts,
 		detectBundleFromParts,
@@ -62,7 +63,13 @@
 	const isArmSleevesActive = $derived(activeParts.includes('arm_sleeves'));
 
 	const priceBreakdown = $derived(
-		calculatePriceBreakdown(form.commissionPackage, form.selectedParts, form.tail.tailSize)
+		calculatePriceBreakdown(
+			form.commissionPackage,
+			form.selectedParts,
+			form.tail.tailSize,
+			form.general.furType,
+			form.general.furColorCount
+		)
 	);
 
 	// State cleanup on package change
@@ -298,7 +305,9 @@
 					Estimated Base Price
 				</span>
 				<div class="my-1 font-display text-4xl text-lime-600 sm:text-5xl">
-					{submissionPayload.formattedPrice}
+					{submissionPayload.formattedPrice}{submissionPayload.general.furColorCount === '5+'
+						? '+'
+						: ''}
 				</div>
 				<p class="mx-auto max-w-md font-sniglet text-xs text-slate-500 italic">
 					*{PRICE_ESTIMATE_NOTICE}*
@@ -522,7 +531,11 @@
 							</div>
 							<div class="mt-4 border-t border-slate-200 pt-2">
 								<span class="font-sniglet font-bold text-lime-700">
-									{formatIDR(BASE_PRICES.partial)}
+									{formatIDR(
+										form.general.furType === 'Imported furs'
+											? BASE_PRICES.imported.partial
+											: BASE_PRICES.local.partial
+									)}
 								</span>
 							</div>
 						</label>
@@ -564,7 +577,11 @@
 							</div>
 							<div class="mt-4 border-t border-slate-200 pt-2">
 								<span class="font-sniglet font-bold text-lime-700">
-									{formatIDR(BASE_PRICES.mini_partial)}
+									{formatIDR(
+										form.general.furType === 'Imported furs'
+											? BASE_PRICES.imported.mini_partial
+											: BASE_PRICES.local.mini_partial
+									)}
 								</span>
 							</div>
 						</label>
@@ -1240,12 +1257,21 @@
 							<span class="font-sniglet text-sm font-bold text-slate-700">
 								Fur Color Count <span class="text-red-500">*</span>
 							</span>
+							<span class="font-sniglet text-xs text-slate-400">
+								(Does not change the estimate; priced manually)
+							</span>
 						</div>
 						<div class="grid grid-cols-3 gap-3">
-							{#each ['1–2', '3–4', '5+'] as FurColorCount[] as count (count)}
+							{#each ['1–2', '3–4', '5+'] as FurColorCount[] as count}
+								{@const isImported =
+									form.commissionPackage !== 'per_parts' &&
+									form.general.furType === 'Imported furs'}
+								{@const colorAdj = isImported
+									? COLOR_COUNT_ADJUSTMENTS.imported[count]
+									: COLOR_COUNT_ADJUSTMENTS.local[count]}
 								<label
 									class={[
-										'cursor-pointer rounded-xl border-2 p-3 text-center font-sniglet text-sm transition-all',
+										'flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 p-3 text-center font-sniglet text-sm font-bold transition-all',
 										form.general.furColorCount === count
 											? 'border-lime-500 bg-lime-50 text-lime-800 shadow-sm'
 											: 'border-slate-200 text-slate-600 hover:border-slate-300'
@@ -1262,7 +1288,16 @@
 										}}
 										class="sr-only"
 									/>
-									{count} Colors
+									<span>{count} Colors</span>
+									<span class="mt-0.5 text-[11px] font-normal text-slate-500">
+										{#if colorAdj === 0}
+											Base price
+										{:else if count === '5+'}
+											+{formatIDR(colorAdj)} upwards
+										{:else}
+											+{formatIDR(colorAdj)}
+										{/if}
+									</span>
 								</label>
 							{/each}
 						</div>
@@ -1486,7 +1521,7 @@
 					<!-- Total Price Display (IDR standard format) -->
 					<div class="mb-4 rounded-2xl border-2 border-lime-300 bg-lime-50 p-4 text-center">
 						<span class="block font-display text-3xl text-lime-600 sm:text-4xl">
-							{priceBreakdown.formattedTotal}
+							{priceBreakdown.formattedTotal}{priceBreakdown.isUpwards ? '+' : ''}
 						</span>
 					</div>
 
@@ -1505,14 +1540,14 @@
 
 						{#if form.commissionPackage === 'partial'}
 							<div class="flex justify-between text-slate-700">
-								<span>Partial Bundle</span>
-								<span class="font-bold">{formatIDR(BASE_PRICES.partial)}</span>
+								<span>Partial Bundle ({priceBreakdown.furType})</span>
+								<span class="font-bold">{formatIDR(priceBreakdown.basePrice)}</span>
 							</div>
 							<div class="pl-2 text-[11px] text-slate-500">• Head, Paws, Tail, Arm Sleeves</div>
 						{:else if form.commissionPackage === 'mini_partial'}
 							<div class="flex justify-between text-slate-700">
-								<span>Mini Partial Bundle</span>
-								<span class="font-bold">{formatIDR(BASE_PRICES.mini_partial)}</span>
+								<span>Mini Partial Bundle ({priceBreakdown.furType})</span>
+								<span class="font-bold">{formatIDR(priceBreakdown.basePrice)}</span>
 							</div>
 							<div class="pl-2 text-[11px] text-slate-500">• Head, Paws, Tail</div>
 						{:else}
@@ -1555,11 +1590,37 @@
 							</div>
 						{/if}
 
+						<!-- Fur Color Count Adjustment -->
+						<div
+							class="flex items-center justify-between border-t border-dashed border-slate-200 pt-2"
+						>
+							<div>
+								<span class="block text-slate-700">Color Count ({priceBreakdown.furType}):</span>
+								<span class="text-[11px] text-slate-500">
+									{form.general.furColorCount || '1–2'} Colors
+								</span>
+							</div>
+							<span
+								class={[
+									'font-bold',
+									priceBreakdown.colorAdjustment > 0 ? 'text-amber-600' : 'text-slate-500'
+								]}
+							>
+								{#if priceBreakdown.colorAdjustment === 0}
+									Base price
+								{:else}
+									+{formatIDR(priceBreakdown.colorAdjustment)}{priceBreakdown.isUpwards ? '+' : ''}
+								{/if}
+							</span>
+						</div>
+
 						<div
 							class="flex justify-between border-t-2 border-slate-200 pt-3 text-sm font-bold text-slate-800"
 						>
 							<span>Total Estimated:</span>
-							<span class="text-lime-700">{priceBreakdown.formattedTotal}</span>
+							<span class="text-lime-700">
+								{priceBreakdown.formattedTotal}{priceBreakdown.isUpwards ? '+' : ''}
+							</span>
 						</div>
 					</div>
 				</div>

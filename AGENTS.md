@@ -15,7 +15,7 @@ A conditional commission quote form that shows or hides sections based on the se
 
 ## 2. Pricing
 
-Currency is **IDR only**, formatted in Indonesian standard (`Rp 3.400.000`, use `Intl.NumberFormat('id-ID')`).
+Currency is **IDR only**, formatted in Indonesian standard with a leading tilde to indicate estimation (`~ Rp 3.400.000`, use `Intl.NumberFormat('id-ID')`).
 
 Always display this notice next to the price:
 
@@ -23,25 +23,39 @@ Always display this notice next to the price:
 
 ### Base prices (raw numbers, not display format)
 
-| Option                 | Price (IDR) | Included parts                |
-| :--------------------- | :---------- | :---------------------------- |
-| Partial                | 3400000     | Head, Paws, Tail, Arm Sleeves |
-| Mini Partial           | 3000000     | Head, Paws, Tail              |
-| Per Parts: Head        | 2000000     | Head                          |
-| Per Parts: Paws        | 600000      | Paws                          |
-| Per Parts: Tail        | 600000      | Tail                          |
-| Per Parts: Arm Sleeves | 400000      | Arm Sleeves                   |
+| Option                        | Price (IDR) | Included parts                |
+| :---------------------------- | :---------- | :---------------------------- |
+| Partial (Local faux fur)      | 3400000     | Head, Paws, Tail, Arm Sleeves |
+| Partial (Imported furs)       | 4900000     | Head, Paws, Tail, Arm Sleeves |
+| Mini Partial (Local faux fur) | 3000000     | Head, Paws, Tail              |
+| Mini Partial (Imported furs)  | 4600000     | Head, Paws, Tail              |
+| Per Parts: Head               | 2000000     | Head                          |
+| Per Parts: Paws               | 600000      | Paws                          |
+| Per Parts: Tail               | 600000      | Tail                          |
+| Per Parts: Arm Sleeves        | 400000      | Arm Sleeves                   |
+
+### Color Count Adjustments
+
+- **Local faux fur:**
+  - 1–2 colors: base price (+0)
+  - 3–4 colors: +150000
+  - 5+ colors: +300000 upwards
+- **Imported furs:**
+  - 1–2 colors: base price (+0)
+  - 3–4 colors: +1200000
+  - 5+ colors: +1800000 upwards
 
 ### Rules
 
-- Partial / Mini Partial: use the fixed bundle price.
-- Per Parts: sum the prices of the checked parts.
+- Partial / Mini Partial: use the fixed bundle price according to the selected fur type (Local vs Imported).
+- Per Parts: sum the prices of the checked parts (Local faux fur only).
 - **Tail size adjusts the tail price (±20%)**, applied to the tail's individual price (600000), then added to the total:
   - Nub / Small: −20% (−120000)
   - Standard: no change
   - Floor-Dragger: +20% (+120000)
-- Add-ons, fur type, fur color count, and markings do **not** change the estimate (priced manually).
-- Label the total **"Estimated Base Price"**.
+- **Color count adjusts the price** according to the fur type selection.
+- Add-ons and markings do **not** change the estimate (priced manually).
+- Label the total **"Estimated Base Price"**, formatted with a leading tilde (e.g. `~ Rp 3.400.000`).
 
 ---
 

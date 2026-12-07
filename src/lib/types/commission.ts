@@ -65,8 +65,12 @@ export interface PriceBreakdown {
 	packageType: CommissionPackage;
 	baseName: string;
 	basePrice: number;
+	furType: FurType;
 	partsBreakdown: { name: string; price: number }[];
 	tailAdjustment: number;
+	colorAdjustment: number;
+	colorCountLabel: string;
+	isUpwards: boolean;
 	totalEstimatedBasePrice: number;
 	formattedTotal: string;
 }

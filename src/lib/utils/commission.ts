@@ -8,10 +8,26 @@ import type {
 	PriceBreakdown,
 	TailData,
 	ArmSleevesData,
-	PartType
+	PartType,
+	FurType,
+	FurColorCount
 } from '$lib/types/commission';
 
 export const BASE_PRICES = {
+	local: {
+		partial: 3400000,
+		mini_partial: 3000000,
+		per_parts: {
+			head: 2000000,
+			paws: 600000,
+			tail: 600000,
+			arm_sleeves: 400000
+		}
+	},
+	imported: {
+		partial: 4900000,
+		mini_partial: 4600000
+	},
 	partial: 3400000,
 	mini_partial: 3000000,
 	per_parts: {
@@ -19,6 +35,19 @@ export const BASE_PRICES = {
 		paws: 600000,
 		tail: 600000,
 		arm_sleeves: 400000
+	}
+} as const;
+
+export const COLOR_COUNT_ADJUSTMENTS = {
+	local: {
+		'1–2': 0,
+		'3–4': 150000,
+		'5+': 300000
+	},
+	imported: {
+		'1–2': 0,
+		'3–4': 1200000,
+		'5+': 1800000
 	}
 } as const;
 
@@ -37,6 +66,13 @@ export function formatIDR(amount: number): string {
 		maximumFractionDigits: 0
 	}).format(Math.round(amount));
 	return `Rp ${formatted}`;
+}
+
+/**
+ * Formats a final estimated price with a leading tilde (~ Rp 3.400.000)
+ */
+export function formatEstimatedIDR(amount: number): string {
+	return `~ ${formatIDR(amount)}`;
 }
 
 export const INITIAL_HEAD_DATA: HeadData = {
@@ -131,74 +167,126 @@ export function getTailAdjustment(tailSize: string, isTailActive: boolean): numb
 	return 0; // Standard or not set
 }
 
+<<<<<<< HEAD
+=======
+/**
+ * Calculates the color count adjustment in IDR based on fur type and package
+ */
+export function getColorCountAdjustment(
+	furType: FurType | '',
+	furColorCount: FurColorCount | '',
+	pkg: CommissionPackage
+): number {
+	const isImported = pkg !== 'per_parts' && furType === 'Imported furs';
+	const table = isImported ? COLOR_COUNT_ADJUSTMENTS.imported : COLOR_COUNT_ADJUSTMENTS.local;
+
+	if (furColorCount === '3–4') {
+		return table['3–4'];
+	}
+	if (furColorCount === '5+') {
+		return table['5+'];
+	}
+	return 0; // '1–2' or not set
+}
+
+/**
+ * Calculates the total estimated base price and returns a detailed breakdown
+ */
+>>>>>>> 9d1a283a28558f566132a5ac58b4bc6004bdd4be
 export function calculatePriceBreakdown(
 	pkg: CommissionPackage,
 	selectedParts: PartType[],
-	tailSize: string
+	tailSize: string,
+	furType: FurType | '' = 'Local faux fur',
+	furColorCount: FurColorCount | '' = '1–2'
 ): PriceBreakdown {
+	const effectiveFurType: FurType =
+		pkg !== 'per_parts' && furType === 'Imported furs' ? 'Imported furs' : 'Local faux fur';
 	const activeParts = getActiveParts(pkg, selectedParts);
 	const hasTail = activeParts.includes('tail');
 	const tailAdj = getTailAdjustment(tailSize, hasTail);
+	const colorAdj = getColorCountAdjustment(effectiveFurType, furColorCount, pkg);
+	const colorCountLabel = furColorCount || '1–2';
+	const isUpwards = furColorCount === '5+';
 
 	if (pkg === 'partial') {
-		const base = BASE_PRICES.partial;
-		const total = Math.max(0, base + tailAdj);
+		const base =
+			effectiveFurType === 'Imported furs'
+				? BASE_PRICES.imported.partial
+				: BASE_PRICES.local.partial;
+		const total = Math.max(0, base + tailAdj + colorAdj);
 		return {
 			packageType: pkg,
-			baseName: 'Partial Bundle (Head, Paws, Tail, Arm Sleeves)',
+			baseName: `Partial Bundle (${effectiveFurType})`,
 			basePrice: base,
-			partsBreakdown: [{ name: 'Partial Bundle Base', price: base }],
+			furType: effectiveFurType,
+			partsBreakdown: [{ name: `Partial Bundle Base (${effectiveFurType})`, price: base }],
 			tailAdjustment: tailAdj,
+			colorAdjustment: colorAdj,
+			colorCountLabel,
+			isUpwards,
 			totalEstimatedBasePrice: total,
-			formattedTotal: formatIDR(total)
+			formattedTotal: formatEstimatedIDR(total)
 		};
 	}
 
 	if (pkg === 'mini_partial') {
-		const base = BASE_PRICES.mini_partial;
-		const total = Math.max(0, base + tailAdj);
+		const base =
+			effectiveFurType === 'Imported furs'
+				? BASE_PRICES.imported.mini_partial
+				: BASE_PRICES.local.mini_partial;
+		const total = Math.max(0, base + tailAdj + colorAdj);
 		return {
 			packageType: pkg,
-			baseName: 'Mini Partial Bundle (Head, Paws, Tail)',
+			baseName: `Mini Partial Bundle (${effectiveFurType})`,
 			basePrice: base,
-			partsBreakdown: [{ name: 'Mini Partial Bundle Base', price: base }],
+			furType: effectiveFurType,
+			partsBreakdown: [{ name: `Mini Partial Bundle Base (${effectiveFurType})`, price: base }],
 			tailAdjustment: tailAdj,
+			colorAdjustment: colorAdj,
+			colorCountLabel,
+			isUpwards,
 			totalEstimatedBasePrice: total,
-			formattedTotal: formatIDR(total)
+			formattedTotal: formatEstimatedIDR(total)
 		};
 	}
 
-	// Per Parts
+	// Per Parts (Local faux fur only)
 	const breakdown: { name: string; price: number }[] = [];
 	let subtotal = 0;
 
 	if (activeParts.includes('head')) {
-		breakdown.push({ name: 'Head', price: BASE_PRICES.per_parts.head });
-		subtotal += BASE_PRICES.per_parts.head;
+		breakdown.push({ name: 'Head', price: BASE_PRICES.local.per_parts.head });
+		subtotal += BASE_PRICES.local.per_parts.head;
 	}
 	if (activeParts.includes('paws')) {
-		breakdown.push({ name: 'Paws', price: BASE_PRICES.per_parts.paws });
-		subtotal += BASE_PRICES.per_parts.paws;
+		breakdown.push({ name: 'Paws', price: BASE_PRICES.local.per_parts.paws });
+		subtotal += BASE_PRICES.local.per_parts.paws;
 	}
 	if (activeParts.includes('tail')) {
-		breakdown.push({ name: 'Tail Base', price: BASE_PRICES.per_parts.tail });
-		subtotal += BASE_PRICES.per_parts.tail;
+		breakdown.push({ name: 'Tail Base', price: BASE_PRICES.local.per_parts.tail });
+		subtotal += BASE_PRICES.local.per_parts.tail;
 	}
 	if (activeParts.includes('arm_sleeves')) {
-		breakdown.push({ name: 'Arm Sleeves', price: BASE_PRICES.per_parts.arm_sleeves });
-		subtotal += BASE_PRICES.per_parts.arm_sleeves;
+		breakdown.push({ name: 'Arm Sleeves', price: BASE_PRICES.local.per_parts.arm_sleeves });
+		subtotal += BASE_PRICES.local.per_parts.arm_sleeves;
 	}
 
-	const total = Math.max(0, subtotal + tailAdj);
+	const effectiveColorAdj = activeParts.length > 0 ? colorAdj : 0;
+	const total = Math.max(0, subtotal + tailAdj + effectiveColorAdj);
 
 	return {
 		packageType: pkg,
-		baseName: 'Per Parts Selection',
+		baseName: 'Per Parts Selection (Local faux fur)',
 		basePrice: subtotal,
+		furType: 'Local faux fur',
 		partsBreakdown: breakdown,
 		tailAdjustment: tailAdj,
+		colorAdjustment: effectiveColorAdj,
+		colorCountLabel,
+		isUpwards: activeParts.length > 0 && isUpwards,
 		totalEstimatedBasePrice: total,
-		formattedTotal: formatIDR(total)
+		formattedTotal: formatEstimatedIDR(total)
 	};
 }
 
@@ -247,7 +335,9 @@ export function buildSubmissionPayload(state: CommissionFormState): CommissionSu
 	const breakdown = calculatePriceBreakdown(
 		sanitized.commissionPackage,
 		sanitized.selectedParts,
-		sanitized.tail.tailSize
+		sanitized.tail.tailSize,
+		sanitized.general.furType,
+		sanitized.general.furColorCount
 	);
 
 	const payload: CommissionSubmissionPayload = {

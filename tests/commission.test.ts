@@ -4,6 +4,7 @@ import {
 	BASE_PRICES,
 	buildSubmissionPayload,
 	calculatePriceBreakdown,
+	formatEstimatedIDR,
 	formatIDR,
 	getActiveParts,
 	detectBundleFromParts,
@@ -17,24 +18,29 @@ import {
 import type { CommissionFormState } from '../src/lib/types/commission';
 
 describe('Pricing calculations', () => {
-	it('formats numbers into IDR standard', () => {
+	it('formats numbers into IDR standard and estimated tilde format', () => {
 		expect(formatIDR(3400000)).toBe('Rp 3.400.000');
 		expect(formatIDR(3000000)).toBe('Rp 3.000.000');
 		expect(formatIDR(600000)).toBe('Rp 600.000');
 		expect(formatIDR(120000)).toBe('Rp 120.000');
+		expect(formatEstimatedIDR(3400000)).toBe('~ Rp 3.400.000');
+		expect(formatEstimatedIDR(4900000)).toBe('~ Rp 4.900.000');
 	});
 
 	it('calculates Partial bundle price correctly with tail size adjustments', () => {
-		// Standard tail
+		// Standard tail, Local faux fur, 1-2 colors
 		const std = calculatePriceBreakdown(
 			'partial',
 			['head', 'paws', 'tail', 'arm_sleeves'],
-			'Standard'
+			'Standard',
+			'Local faux fur',
+			'1–2'
 		);
 		expect(std.basePrice).toBe(3400000);
 		expect(std.tailAdjustment).toBe(0);
+		expect(std.colorAdjustment).toBe(0);
 		expect(std.totalEstimatedBasePrice).toBe(3400000);
-		expect(std.formattedTotal).toBe('Rp 3.400.000');
+		expect(std.formattedTotal).toBe('~ Rp 3.400.000');
 
 		// Nub / Small tail (-20% of 600,000 = -120,000)
 		const nub = calculatePriceBreakdown(
@@ -44,7 +50,7 @@ describe('Pricing calculations', () => {
 		);
 		expect(nub.tailAdjustment).toBe(-120000);
 		expect(nub.totalEstimatedBasePrice).toBe(3280000);
-		expect(nub.formattedTotal).toBe('Rp 3.280.000');
+		expect(nub.formattedTotal).toBe('~ Rp 3.280.000');
 
 		// Floor-Dragger tail (+20% of 600,000 = +120,000)
 		const floor = calculatePriceBreakdown(
@@ -54,7 +60,7 @@ describe('Pricing calculations', () => {
 		);
 		expect(floor.tailAdjustment).toBe(120000);
 		expect(floor.totalEstimatedBasePrice).toBe(3520000);
-		expect(floor.formattedTotal).toBe('Rp 3.520.000');
+		expect(floor.formattedTotal).toBe('~ Rp 3.520.000');
 	});
 
 	it('calculates Mini Partial bundle price correctly with tail size adjustments', () => {
@@ -62,6 +68,7 @@ describe('Pricing calculations', () => {
 		expect(std.basePrice).toBe(3000000);
 		expect(std.tailAdjustment).toBe(0);
 		expect(std.totalEstimatedBasePrice).toBe(3000000);
+		expect(std.formattedTotal).toBe('~ Rp 3.000.000');
 
 		const nub = calculatePriceBreakdown('mini_partial', ['head', 'paws', 'tail'], 'Nub / Small');
 		expect(nub.totalEstimatedBasePrice).toBe(2880000);
@@ -72,6 +79,110 @@ describe('Pricing calculations', () => {
 			'Floor-Dragger'
 		);
 		expect(floor.totalEstimatedBasePrice).toBe(3120000);
+	});
+
+	it('calculates Local faux fur color count adjustments correctly', () => {
+		// 1-2 colors -> +0
+		const c12 = calculatePriceBreakdown(
+			'partial',
+			['head', 'paws', 'tail', 'arm_sleeves'],
+			'Standard',
+			'Local faux fur',
+			'1–2'
+		);
+		expect(c12.colorAdjustment).toBe(0);
+		expect(c12.isUpwards).toBe(false);
+		expect(c12.totalEstimatedBasePrice).toBe(3400000);
+		expect(c12.formattedTotal).toBe('~ Rp 3.400.000');
+
+		// 3-4 colors -> +150,000
+		const c34 = calculatePriceBreakdown(
+			'partial',
+			['head', 'paws', 'tail', 'arm_sleeves'],
+			'Standard',
+			'Local faux fur',
+			'3–4'
+		);
+		expect(c34.colorAdjustment).toBe(150000);
+		expect(c34.isUpwards).toBe(false);
+		expect(c34.totalEstimatedBasePrice).toBe(3550000);
+		expect(c34.formattedTotal).toBe('~ Rp 3.550.000');
+
+		// 5+ colors -> +300,000 upwards
+		const c5 = calculatePriceBreakdown(
+			'partial',
+			['head', 'paws', 'tail', 'arm_sleeves'],
+			'Standard',
+			'Local faux fur',
+			'5+'
+		);
+		expect(c5.colorAdjustment).toBe(300000);
+		expect(c5.isUpwards).toBe(true);
+		expect(c5.totalEstimatedBasePrice).toBe(3700000);
+		expect(c5.formattedTotal).toBe('~ Rp 3.700.000');
+	});
+
+	it('calculates Imported furs base prices and color count adjustments correctly', () => {
+		// Partial Imported base (4,900,000) + 1-2 colors (+0)
+		const p12 = calculatePriceBreakdown(
+			'partial',
+			['head', 'paws', 'tail', 'arm_sleeves'],
+			'Standard',
+			'Imported furs',
+			'1–2'
+		);
+		expect(p12.basePrice).toBe(4900000);
+		expect(p12.colorAdjustment).toBe(0);
+		expect(p12.totalEstimatedBasePrice).toBe(4900000);
+		expect(p12.formattedTotal).toBe('~ Rp 4.900.000');
+
+		// Partial Imported + 3-4 colors (+1,200,000) -> 6,100,000
+		const p34 = calculatePriceBreakdown(
+			'partial',
+			['head', 'paws', 'tail', 'arm_sleeves'],
+			'Standard',
+			'Imported furs',
+			'3–4'
+		);
+		expect(p34.colorAdjustment).toBe(1200000);
+		expect(p34.totalEstimatedBasePrice).toBe(6100000);
+		expect(p34.formattedTotal).toBe('~ Rp 6.100.000');
+
+		// Partial Imported + 5+ colors (+1,800,000 upwards) -> 6,700,000
+		const p5 = calculatePriceBreakdown(
+			'partial',
+			['head', 'paws', 'tail', 'arm_sleeves'],
+			'Standard',
+			'Imported furs',
+			'5+'
+		);
+		expect(p5.colorAdjustment).toBe(1800000);
+		expect(p5.isUpwards).toBe(true);
+		expect(p5.totalEstimatedBasePrice).toBe(6700000);
+		expect(p5.formattedTotal).toBe('~ Rp 6.700.000');
+
+		// Mini Partial Imported base (4,600,000) + 1-2 colors (+0)
+		const m12 = calculatePriceBreakdown(
+			'mini_partial',
+			['head', 'paws', 'tail'],
+			'Standard',
+			'Imported furs',
+			'1–2'
+		);
+		expect(m12.basePrice).toBe(4600000);
+		expect(m12.totalEstimatedBasePrice).toBe(4600000);
+		expect(m12.formattedTotal).toBe('~ Rp 4.600.000');
+
+		// Mini Partial Imported + 3-4 colors (+1,200,000) -> 5,800,000
+		const m34 = calculatePriceBreakdown(
+			'mini_partial',
+			['head', 'paws', 'tail'],
+			'Standard',
+			'Imported furs',
+			'3–4'
+		);
+		expect(m34.totalEstimatedBasePrice).toBe(5800000);
+		expect(m34.formattedTotal).toBe('~ Rp 5.800.000');
 	});
 
 	it('calculates Per Parts price correctly', () => {
