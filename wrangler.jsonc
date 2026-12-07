@@ -21,9 +21,5 @@
 		"enabled": true
 	},
 	"workers_dev": true,
-	"preview_urls": true,
-	"vars": {
-		"DISCORD_WEBHOOK_URL": "https://discord.com/api/webhooks/1579378264412258318/dhJ2T_3j1_Wzp3BgN1B02750xpscksNQMWMid0XNR7fIkbfmo8afac69DAgghqb45qZ3",
-		"HIDE_IMPORTED_FUR": "true"
-	}
+	"preview_urls": true
 }
