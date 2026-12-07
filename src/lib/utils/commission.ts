@@ -32,9 +32,6 @@ export const PRICE_ESTIMATE_NOTICE =
 export const TAIL_SIZE_NOTE =
 	'Tail size adjusts the estimated price (Nub −20%, Floor-Dragger +20% on the tail price).';
 
-/**
- * Formats a number in IDR according to Indonesian standard (Rp 3.400.000)
- */
 export function formatIDR(amount: number): string {
 	const formatted = new Intl.NumberFormat('id-ID', {
 		maximumFractionDigits: 0
@@ -88,9 +85,6 @@ export const INITIAL_FORM_STATE: CommissionFormState = {
 	general: { ...INITIAL_GENERAL_DATA }
 };
 
-/**
- * Returns which parts are currently active based on the package and selection
- */
 export function getActiveParts(pkg: CommissionPackage, selectedParts: PartType[]): PartType[] {
 	if (pkg === 'partial') {
 		return ['head', 'paws', 'tail', 'arm_sleeves'];
@@ -102,11 +96,6 @@ export function getActiveParts(pkg: CommissionPackage, selectedParts: PartType[]
 	return selectedParts;
 }
 
-/**
- * Detects if a set of selected parts matches a predefined bundle combination:
- * - head, paws, tail, arm_sleeves -> 'partial'
- * - head, paws, tail (without arm_sleeves) -> 'mini_partial'
- */
 export function detectBundleFromParts(parts: PartType[]): 'partial' | 'mini_partial' | null {
 	const hasHead = parts.includes('head');
 	const hasPaws = parts.includes('paws');
@@ -122,9 +111,6 @@ export function detectBundleFromParts(parts: PartType[]): 'partial' | 'mini_part
 	return null;
 }
 
-/**
- * Determines whether a specific part section is visible
- */
 export function isPartVisible(
 	part: PartType,
 	pkg: CommissionPackage,
@@ -134,9 +120,6 @@ export function isPartVisible(
 	return active.includes(part);
 }
 
-/**
- * Calculates the tail adjustment in IDR
- */
 export function getTailAdjustment(tailSize: string, isTailActive: boolean): number {
 	if (!isTailActive) return 0;
 	if (tailSize === 'Nub / Small') {
@@ -148,9 +131,6 @@ export function getTailAdjustment(tailSize: string, isTailActive: boolean): numb
 	return 0; // Standard or not set
 }
 
-/**
- * Calculates the total estimated base price and returns a detailed breakdown
- */
 export function calculatePriceBreakdown(
 	pkg: CommissionPackage,
 	selectedParts: PartType[],
@@ -222,10 +202,6 @@ export function calculatePriceBreakdown(
 	};
 }
 
-/**
- * Cleans the state by zeroing/resetting hidden section values and auto-converting
- * per-parts bundle combinations to their respective packages.
- */
 export function sanitizeFormState(state: CommissionFormState): CommissionFormState {
 	let pkg = state.commissionPackage;
 	let parts = [...state.selectedParts];
@@ -265,9 +241,6 @@ export function sanitizeFormState(state: CommissionFormState): CommissionFormSta
 	};
 }
 
-/**
- * Builds the submitted payload. Hidden sections must not appear in the payload.
- */
 export function buildSubmissionPayload(state: CommissionFormState): CommissionSubmissionPayload {
 	const sanitized = sanitizeFormState(state);
 	const active = getActiveParts(sanitized.commissionPackage, sanitized.selectedParts);

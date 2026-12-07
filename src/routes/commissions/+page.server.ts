@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import type { CommissionFormState, PartType } from '$lib/types/commission';
+import type { CommissionFormState } from '$lib/types/commission';
 import {
 	buildSubmissionPayload,
 	INITIAL_FORM_STATE,

@@ -907,7 +907,7 @@
 									</span>
 								</div>
 								<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-									{#each [{ label: 'Nub / Small', note: '−20% (−Rp 120.000)' }, { label: 'Standard', note: 'Standard price' }, { label: 'Floor-Dragger', note: '+20% (+Rp 120.000)' }] as const as option}
+									{#each [{ label: 'Nub / Small', note: '−20% (−Rp 120.000)' }, { label: 'Standard', note: 'Standard price' }, { label: 'Floor-Dragger', note: '+20% (+Rp 120.000)' }] as const as option (option)}
 										<label
 											class={[
 												'cursor-pointer rounded-xl border-2 p-3 text-center transition-all',
@@ -1450,7 +1450,7 @@
 								class="mt-1 h-5 w-5 cursor-pointer rounded border-2 border-slate-300 text-lime-600 focus:ring-lime-500"
 							/>
 							<span class="font-sniglet text-sm text-slate-700 select-none">
-								I am 18+ and agree to the{' '}
+								I am 18+ and agree to the
 								<a
 									href={resolve('/tos/fursuit')}
 									target="_blank"
@@ -1520,7 +1520,7 @@
 							{#if priceBreakdown.partsBreakdown.length === 0}
 								<p class="text-slate-400 italic">No parts selected yet.</p>
 							{:else}
-								{#each priceBreakdown.partsBreakdown as item}
+								{#each priceBreakdown.partsBreakdown as item (item)}
 									<div class="flex justify-between text-slate-700">
 										<span>{item.name}</span>
 										<span class="font-bold">{formatIDR(item.price)}</span>
