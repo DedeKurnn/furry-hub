@@ -437,8 +437,16 @@
 						<div class="rounded-xl border border-slate-200 bg-white p-3">
 							<strong>Head:</strong>
 							<ul class="mt-1 list-inside list-disc space-y-0.5 text-xs text-slate-600">
-								<li>Circumference: {submissionPayload.head.headCircumference} cm</li>
-								<li>Height: {submissionPayload.head.headHeight} cm</li>
+								<li>
+									Circumference: {submissionPayload.head.headCircumference === ''
+										? 'Not provided'
+										: `${submissionPayload.head.headCircumference} cm`}
+								</li>
+								<li>
+									Height: {submissionPayload.head.headHeight === ''
+										? 'Not provided'
+										: `${submissionPayload.head.headHeight} cm`}
+								</li>
 								{#if submissionPayload.head.headAddons}
 									<li>Add-ons: {submissionPayload.head.headAddons}</li>
 								{/if}
@@ -468,9 +476,21 @@
 						<div class="rounded-xl border border-slate-200 bg-white p-3">
 							<strong>Arm Sleeves:</strong>
 							<ul class="mt-1 list-inside list-disc space-y-0.5 text-xs text-slate-600">
-								<li>Arm Length: {submissionPayload.armSleeves.armLength} cm</li>
-								<li>Upper Arm: {submissionPayload.armSleeves.upperArmCircumference} cm</li>
-								<li>Wrist Width: {submissionPayload.armSleeves.wristWidth} cm</li>
+								<li>
+									Arm Length: {submissionPayload.armSleeves.armLength === ''
+										? 'Not provided'
+										: `${submissionPayload.armSleeves.armLength} cm`}
+								</li>
+								<li>
+									Upper Arm: {submissionPayload.armSleeves.upperArmCircumference === ''
+										? 'Not provided'
+										: `${submissionPayload.armSleeves.upperArmCircumference} cm`}
+								</li>
+								<li>
+									Wrist Width: {submissionPayload.armSleeves.wristWidth === ''
+										? 'Not provided'
+										: `${submissionPayload.armSleeves.wristWidth} cm`}
+								</li>
 							</ul>
 						</div>
 					{/if}
@@ -838,10 +858,12 @@
 							<div data-error={!!errors.headCircumference}>
 								<label
 									for="input-head-circ"
-									class="mb-1 block font-sniglet text-sm font-bold text-slate-700"
+									class="block font-sniglet text-sm font-bold text-slate-700"
 								>
-									Head Circumference (cm) <span class="text-red-500">*</span>
+									Head Circumference (cm)
 								</label>
+								<span class="text-xs font-normal text-slate-500">If you're unsure, leave blank</span
+								>
 								<input
 									id="input-head-circ"
 									type="number"
@@ -868,10 +890,12 @@
 							<div data-error={!!errors.headHeight}>
 								<label
 									for="input-head-height"
-									class="mb-1 block font-sniglet text-sm font-bold text-slate-700"
+									class=" block font-sniglet text-sm font-bold text-slate-700"
 								>
-									Head Height (cm) <span class="text-red-500">*</span>
+									Head Height (cm)
 								</label>
+								<span class="text-xs font-normal text-slate-500">If you're unsure, leave blank</span
+								>
 								<input
 									id="input-head-height"
 									type="number"
@@ -1040,10 +1064,13 @@
 								<div data-error={!!errors.armLength}>
 									<label
 										for="input-arm-length"
-										class="mb-1 block font-sniglet text-xs font-bold text-slate-600"
+										class="block font-sniglet text-xs font-bold text-slate-600"
 									>
-										Arm Length (cm) <span class="text-red-500">*</span>
+										Arm Length (cm)
 									</label>
+									<span class="text-xs font-normal text-slate-500"
+										>If you're unsure, leave blank</span
+									>
 									<input
 										id="input-arm-length"
 										type="number"
@@ -1069,10 +1096,13 @@
 								<div data-error={!!errors.upperArmCircumference}>
 									<label
 										for="input-upper-arm"
-										class="mb-1 block font-sniglet text-xs font-bold text-slate-600"
+										class="block font-sniglet text-xs font-bold text-slate-600"
 									>
-										Upper Arm Circumference (cm) <span class="text-red-500">*</span>
+										Upper Arm Circumference (cm)
 									</label>
+									<span class="text-xs font-normal text-slate-500"
+										>If you're unsure, leave blank</span
+									>
 									<input
 										id="input-upper-arm"
 										type="number"
@@ -1100,10 +1130,13 @@
 								<div data-error={!!errors.wristWidth}>
 									<label
 										for="input-wrist-width"
-										class="mb-1 block font-sniglet text-xs font-bold text-slate-600"
+										class="block font-sniglet text-xs font-bold text-slate-600"
 									>
-										Wrist Width (cm) <span class="text-red-500">*</span>
+										Wrist Width (cm)
 									</label>
+									<span class="text-xs font-normal text-slate-500"
+										>If you're unsure, leave blank</span
+									>
 									<input
 										id="input-wrist-width"
 										type="number"

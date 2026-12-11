@@ -382,6 +382,19 @@ export function validateMeasurement(
 	return null;
 }
 
+/**
+ * Optional measurement: blank is fine, but if a value is entered it must still be valid.
+ */
+export function validateOptionalMeasurement(
+	value: number | '' | null | undefined,
+	label: string
+): string | null {
+	if (value === '' || value === null || value === undefined) {
+		return null;
+	}
+	return validateMeasurement(value, label);
+}
+
 export interface ValidationResult {
 	isValid: boolean;
 	errors: Record<string, string>;
@@ -415,13 +428,13 @@ export function validateCommissionForm(
 
 	// Head validation
 	if (active.includes('head')) {
-		const headCircError = validateMeasurement(
+		const headCircError = validateOptionalMeasurement(
 			state.head.headCircumference,
 			'Head circumference (cm)'
 		);
 		if (headCircError) errors.headCircumference = headCircError;
 
-		const headHeightError = validateMeasurement(state.head.headHeight, 'Head height (cm)');
+		const headHeightError = validateOptionalMeasurement(state.head.headHeight, 'Head height (cm)');
 		if (headHeightError) errors.headHeight = headHeightError;
 	}
 
@@ -441,16 +454,16 @@ export function validateCommissionForm(
 
 	// Arm Sleeves validation
 	if (active.includes('arm_sleeves')) {
-		const armLengthError = validateMeasurement(state.armSleeves.armLength, 'Arm length (cm)');
+		const armLengthError = validateOptionalMeasurement(state.armSleeves.armLength, 'Arm length (cm)');
 		if (armLengthError) errors.armLength = armLengthError;
 
-		const upperArmError = validateMeasurement(
+		const upperArmError = validateOptionalMeasurement(
 			state.armSleeves.upperArmCircumference,
 			'Upper arm circumference (cm)'
 		);
 		if (upperArmError) errors.upperArmCircumference = upperArmError;
 
-		const wristWidthError = validateMeasurement(state.armSleeves.wristWidth, 'Wrist width (cm)');
+		const wristWidthError = validateOptionalMeasurement(state.armSleeves.wristWidth, 'Wrist width (cm)');
 		if (wristWidthError) errors.wristWidth = wristWidthError;
 	}
 
